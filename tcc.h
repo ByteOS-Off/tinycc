@@ -328,6 +328,27 @@ extern long double strtold (const char *__nptr, char **__endptr);
 # define CONFIG_TCC_CROSSPREFIX ""
 #endif
 
+/* ---- ByteOS port: fixed layout under A:/system/programs/tcc ---- */
+#ifdef BYTEOS
+# undef  CONFIG_SYSROOT
+# define CONFIG_SYSROOT ""
+# undef  CONFIG_TCCDIR
+# define CONFIG_TCCDIR "A:/system/programs/tcc/lib"
+# undef  CONFIG_TCC_CRTPREFIX
+# define CONFIG_TCC_CRTPREFIX "{B}"
+# undef  CONFIG_TCC_SYSINCLUDEPATHS
+# define CONFIG_TCC_SYSINCLUDEPATHS "{B}/include" PATHSEP "{B}/include/byteos"
+# undef  CONFIG_TCC_LIBPATHS
+# define CONFIG_TCC_LIBPATHS "{B}"
+# undef  CONFIG_TCC_ELFINTERP
+# define CONFIG_TCC_ELFINTERP "-"
+# undef  CONFIG_TCC_BACKTRACE
+# undef  CONFIG_TCC_BCHECK
+# undef  CONFIG_TCC_PIC
+# undef  CONFIG_TCC_SEMLOCK
+# define CONFIG_TCC_SEMLOCK 0
+#endif
+
 /* -------------------------------------------- */
 
 #include "libtcc.h"
