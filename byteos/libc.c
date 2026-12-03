@@ -209,6 +209,28 @@ static void path_normalize(char *p)
     p[j] = 0;
 }
 
+static char bs_cwd[128] = "system/programs";
+
+/* Абсолютный путь (от корня тома) или существующий от корня — как есть;
+ * иначе относительно текущего каталога. */
+static void path_resolve(const char *in, char *out, size_t cap)
+{
+    size_t n = 0;
+    uint64_t info[4];
+    int absolute = 0;
+    if (!in) in = "";
+    if (in[0] == '/') absolute = 1;
+    else if ((in[0] == 'a' || in[0] == 'A') && in[1] == ':') absolute = 1;
+    else if (bs_fs_lookup(in, info) == 0) absolute = 1;
+    if (!absolute) {
+        for (size_t i = 0; bs_cwd[i] && n + 1 < cap; ++i) out[n++] = bs_cwd[i];
+        if (n && out[n - 1] != '/' && n + 1 < cap) out[n++] = '/';
+    }
+    for (size_t i = 0; in[i] && n + 1 < cap; ++i) out[n++] = in[i];
+    out[n] = 0;
+    path_normalize(out);
+}
+
 static int flush_file(FILE *f)
 {
     if (!f || f->mode != 2 || !f->path[0]) return 0;
@@ -246,9 +268,7 @@ int open(const char *path, int flags, ...)
 
     errno = 0;
     if (!path) { errno = ENOENT; return -1; }
-    strncpy(norm, path, sizeof(norm) - 1);
-    norm[sizeof(norm) - 1] = 0;
-    path_normalize(norm);
+    path_resolve(path, norm, sizeof(norm));
 
     f = (FILE *)calloc(1, sizeof(FILE));
     if (!f) return -1;
@@ -356,9 +376,7 @@ int stat(const char *path, struct stat *st)
     uint64_t info[4];
     char norm[128];
     if (!path || !st) return -1;
-    strncpy(norm, path, sizeof(norm) - 1);
-    norm[sizeof(norm) - 1] = 0;
-    path_normalize(norm);
+    path_resolve(path, norm, sizeof(norm));
     if (bs_fs_lookup(norm, info) != 0) { errno = ENOENT; return -1; }
     st->st_size = (unsigned long)info[2];
     st->st_type = (unsigned int)info[3];
@@ -381,18 +399,14 @@ int access(const char *path, int mode)
     char norm[128];
     (void)mode;
     if (!path) return -1;
-    strncpy(norm, path, sizeof(norm) - 1);
-    norm[sizeof(norm) - 1] = 0;
-    path_normalize(norm);
+    path_resolve(path, norm, sizeof(norm));
     return bs_fs_lookup(norm, info) == 0 ? 0 : -1;
 }
 
 int unlink(const char *path)
 {
     char norm[128];
-    strncpy(norm, path, sizeof(norm) - 1);
-    norm[sizeof(norm) - 1] = 0;
-    path_normalize(norm);
+    path_resolve(path, norm, sizeof(norm));
     return bs_fs_delete(norm) == 0 ? 0 : -1;
 }
 
@@ -400,21 +414,17 @@ int mkdir(const char *path, unsigned int mode)
 {
     char norm[128];
     (void)mode;
-    strncpy(norm, path, sizeof(norm) - 1);
-    norm[sizeof(norm) - 1] = 0;
-    path_normalize(norm);
+    path_resolve(path, norm, sizeof(norm));
     return bs_fs_mkdir(norm) == 0 ? 0 : -1;
 }
 
 int rename(const char *a, const char *b)
 {
     char na[128], nb[128];
-    strncpy(na, a, sizeof(na) - 1); na[sizeof(na) - 1] = 0; path_normalize(na);
-    strncpy(nb, b, sizeof(nb) - 1); nb[sizeof(nb) - 1] = 0; path_normalize(nb);
+    path_resolve(a, na, sizeof(na));
+    path_resolve(b, nb, sizeof(nb));
     return bs_fs_rename(na, nb) == 0 ? 0 : -1;
 }
-
-static char bs_cwd[128] = "system/programs";
 
 char *getcwd(char *buf, size_t size)
 {
@@ -425,10 +435,11 @@ char *getcwd(char *buf, size_t size)
 
 int chdir(const char *path)
 {
+    char tmp[128];
     if (!path) return -1;
-    strncpy(bs_cwd, path, sizeof(bs_cwd) - 1);
+    path_resolve(path, tmp, sizeof(tmp));
+    strncpy(bs_cwd, tmp, sizeof(bs_cwd) - 1);
     bs_cwd[sizeof(bs_cwd) - 1] = 0;
-    path_normalize(bs_cwd);
     return 0;
 }
 
@@ -1081,9 +1092,7 @@ char *realpath(const char *path, char *resolved)
 {
     char norm[128];
     if (!path) return 0;
-    strncpy(norm, path, sizeof(norm) - 1);
-    norm[sizeof(norm) - 1] = 0;
-    path_normalize(norm);
+    path_resolve(path, norm, sizeof(norm));
     if (resolved) { strcpy(resolved, norm); return resolved; }
     return strdup(norm);
 }
