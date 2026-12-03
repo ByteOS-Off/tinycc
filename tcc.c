@@ -25,6 +25,7 @@
 #include "tcc.h"
 #ifdef BYTEOS
 #include "byteos/tcc_byteos.h"
+#include <unistd.h>
 #endif
 #if ONE_SOURCE
 # include "libtcc.c"
@@ -320,6 +321,13 @@ int main(int argc, char **argv)
             argv0[w++] = argv0[i];
         }
         argc0 = w;
+        if (bs_cd[0]) {
+            char cw[140];
+            cw[0] = '/';
+            strncpy(cw + 1, bs_cd, sizeof(cw) - 2);
+            cw[sizeof(cw) - 1] = 0;
+            chdir(cw);
+        }
     }
 #endif
 
