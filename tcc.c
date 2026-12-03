@@ -23,6 +23,9 @@
 #endif
 
 #include "tcc.h"
+#ifdef BYTEOS
+#include "byteos/tcc_byteos.h"
+#endif
 #if ONE_SOURCE
 # include "libtcc.c"
 #endif
@@ -296,9 +299,38 @@ int main(int argc, char **argv)
     char **argv0 = argv;
     FILE *ppfp = NULL;
 
+#ifdef BYTEOS
+    /* Свои опции ByteOS: --byte (по умолчанию), --elf, --cd=<dir>. */
+    {
+        int w = 1;
+        for (int i = 1; i < argc0; ++i) {
+            if (!strcmp(argv0[i], "--byte") || !strcmp(argv0[i], "--.byte")) {
+                bs_byte_mode = 1;
+                continue;
+            }
+            if (!strcmp(argv0[i], "--elf")) {
+                bs_byte_mode = 0;
+                continue;
+            }
+            if (!strncmp(argv0[i], "--cd=", 5)) {
+                strncpy(bs_cd, argv0[i] + 5, sizeof(bs_cd) - 1);
+                bs_cd[sizeof(bs_cd) - 1] = 0;
+                continue;
+            }
+            argv0[w++] = argv0[i];
+        }
+        argc0 = w;
+    }
+#endif
+
 redo:
     argc = argc0, argv = argv0;
     s = s1 = tcc_new();
+#ifdef BYTEOS
+    /* .byte грузится по фиксированному адресу 16 ТиБ. */
+    s->has_text_addr = 1;
+    s->text_addr = 0x0010000000000000ull;
+#endif
     opt = tcc_parse_args(s, &argc, &argv);
 
     if (n == 0) {
@@ -406,6 +438,17 @@ redo:
                 s->outfile = default_outputfile(s, first_file);
             if (!s->just_deps)
                 ret = tcc_output_file(s, s->outfile);
+#ifdef BYTEOS
+            if (!ret && !s->just_deps && bs_byte_mode &&
+                s->output_type == TCC_OUTPUT_EXE) {
+                char outname[160];
+                byteos_make_outname(outname, sizeof(outname), first_file);
+                if (byteos_wrap_elf(s->outfile, outname) != 0)
+                    ret = 1;
+                else
+                    unlink(s->outfile);
+            }
+#endif
             if (!ret && s->gen_deps)
                 gen_makedeps(s, s->outfile, s->deps_outfile);
         }
