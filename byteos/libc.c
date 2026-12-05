@@ -314,7 +314,15 @@ ssize_t write(int fd, const void *buf, size_t n)
 {
     FILE *f;
     if (fd == 1 || fd == 2) {
-        if (bs_write_console(buf, (unsigned)n) < 0) return -1;
+        /* Ядро принимает не больше 256 байт за вызов SYS_CONSOLE_WRITE. */
+        const char *p = (const char *)buf;
+        size_t done = 0;
+        while (done < n) {
+            size_t chunk = n - done;
+            if (chunk > 128u) chunk = 128u;
+            if (bs_write_console(p + done, (unsigned)chunk) < 0) return -1;
+            done += chunk;
+        }
         return (ssize_t)n;
     }
     if (fd < 0 || fd >= BS_MAX_FD || !(f = fd_table[fd])) { errno = EBADF; return -1; }
