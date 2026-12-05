@@ -1792,9 +1792,10 @@ ST_FUNC void tccelf_add_crtbegin(TCCState *s1)
     else
         tcc_add_crt(s1, "crtbegin_dynamic.o");
 #else
+    /* ByteOS: единственный стартовый объект — наш crt0.o. Он же линкуется в
+     * сам tcc.byte, поэтому отдельных crt1.o/crti.o в пакете нет. */
     if (s1->output_type != TCC_OUTPUT_DLL)
-        tcc_add_crt(s1, "crt1.o");
-    tcc_add_crt(s1, "crti.o");
+        tcc_add_crt(s1, "crt0.o");
 #endif
 }
 
@@ -1817,7 +1818,7 @@ ST_FUNC void tccelf_add_crtend(TCCState *s1)
     else
         tcc_add_crt(s1, "crtend_android.o");
 #else
-    tcc_add_crt(s1, "crtn.o");
+    /* ByteOS: без crtn.o — финализаторы не используются. */
 #endif
 }
 #endif /* TCC_TARGET_UNIX */
