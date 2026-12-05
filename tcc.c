@@ -298,6 +298,11 @@ int main(int argc, char **argv)
     const char *first_file;
     int argc0 = argc;
     char **argv0 = argv;
+#ifdef BYTEOS
+    /* Диагностика загрузки: видно, дошёл ли процесс до main и что в argv. */
+    fprintf(stderr, "tcc[1] argc=%d argv0=%s\n", argc,
+            (argc > 0 && argv && argv[0]) ? argv[0] : "(null)");
+#endif
     FILE *ppfp = NULL;
 
 #ifdef BYTEOS
@@ -335,11 +340,16 @@ redo:
     argc = argc0, argv = argv0;
     s = s1 = tcc_new();
 #ifdef BYTEOS
+    fprintf(stderr, "tcc[2] state=%p\n", (void *)s);
+    if (!s) return 2;
     /* .byte грузится по фиксированному адресу 16 ТиБ. */
     s->has_text_addr = 1;
     s->text_addr = 0x0010000000000000ull;
 #endif
     opt = tcc_parse_args(s, &argc, &argv);
+#ifdef BYTEOS
+    fprintf(stderr, "tcc[3] opt=%d files=%d\n", opt, s->nb_files);
+#endif
 
     if (n == 0) {
         ret = 0;
